@@ -1,0 +1,4 @@
+192.168.94.128 lladdr 00:0c:29:fa:dd:34 STALE 
+192.168.94.129 lladdr 00:0c:29:b0:3d:5d STALE 
+fe80::2508:58de:6df2:415c lladdr 00:0c:29:b0:3d:5d STALE 
+fe80::20c:29ff:fefa:dd34 lladdr 00:0c:29:fa:dd:34 STALE 

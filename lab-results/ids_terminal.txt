@@ -1,0 +1,56 @@
+nohup: ignoring input
+arp-ids 0.1.0 - ARP spoofing detector
+  source:         live capture on vmnet1
+  gateway:        192.168.94.129 (MAC not pinned)
+  learning phase: 30s
+  thresholds:     >= 3 IPs per MAC in 300s, > 5 replies per MAC in 10s
+  cooldown:       30s
+  log file:       lab-results/demo-alerts.log
+
+Capturing... press Ctrl-C to stop and print the summary.
+
+[2026-12-04 05:42:53.040 +0300] [MEDIUM] R3-UNSOLICITED-REPLY: unsolicited ARP reply: 00:50:56:c0:00:01 tells 192.168.94.128 that 192.168.94.129 is at 00:50:56:c0:00:01 (no matching request seen)
+[2026-12-04 05:42:53.040 +0300] [MEDIUM] R3-UNSOLICITED-REPLY: unsolicited ARP reply: 00:50:56:c0:00:01 tells 192.168.94.129 that 192.168.94.128 is at 00:50:56:c0:00:01 (no matching request seen)
+[2026-12-04 05:42:53.040 +0300] [HIGH] R2-MAC-MANY-IPS: 00:50:56:c0:00:01 claims 3 IP addresses: 192.168.94.1, 192.168.94.128, 192.168.94.129 (threshold 3)
+[2026-12-04 05:42:57.040 +0300] [HIGH] R4-REPLY-RATE: ARP reply flood: 00:50:56:c0:00:01 sent 6 replies in the last 10s (threshold 5)
+[2026-12-04 05:43:14.799 +0300] [HIGH] R1-IP-MAC-CHANGE: 192.168.94.128 changed MAC: was 00:50:56:c0:00:01, now claimed by 00:0c:29:fa:dd:34 (possible ARP spoofing / MITM)
+[2026-12-04 05:43:15.042 +0300] [HIGH] R1-IP-MAC-CHANGE: 192.168.94.128 changed MAC: was 00:0c:29:fa:dd:34, now claimed by 00:50:56:c0:00:01 (possible ARP spoofing / MITM)
+[2026-12-04 05:43:15.904 +0300] [CRITICAL] R1-IP-MAC-CHANGE: GATEWAY 192.168.94.129 changed MAC: was 00:50:56:c0:00:01, now claimed by 00:0c:29:b0:3d:5d (possible ARP spoofing / MITM)
+[2026-12-04 05:43:17.042 +0300] [CRITICAL] R1-IP-MAC-CHANGE: GATEWAY 192.168.94.129 changed MAC: was 00:0c:29:b0:3d:5d, now claimed by 00:50:56:c0:00:01 (possible ARP spoofing / MITM)
+[2026-12-04 05:43:23.042 +0300] [MEDIUM] R3-UNSOLICITED-REPLY: unsolicited ARP reply: 00:50:56:c0:00:01 tells 192.168.94.128 that 192.168.94.129 is at 00:50:56:c0:00:01 (no matching request seen) [14 repeats suppressed]
+[2026-12-04 05:43:23.042 +0300] [HIGH] R2-MAC-MANY-IPS: 00:50:56:c0:00:01 claims 3 IP addresses: 192.168.94.1, 192.168.94.128, 192.168.94.129 (threshold 3) [32 repeats suppressed]
+[2026-12-04 05:43:23.043 +0300] [MEDIUM] R3-UNSOLICITED-REPLY: unsolicited ARP reply: 00:50:56:c0:00:01 tells 192.168.94.129 that 192.168.94.128 is at 00:50:56:c0:00:01 (no matching request seen) [14 repeats suppressed]
+[2026-12-04 05:43:27.043 +0300] [HIGH] R4-REPLY-RATE: ARP reply flood: 00:50:56:c0:00:01 sent 9 replies in the last 10s (threshold 5) [30 repeats suppressed]
+[2026-12-04 05:43:53.015 +0300] [MEDIUM] R6-ETH-ARP-MISMATCH: Ethernet source 00:50:56:c0:00:01 differs from ARP sender MAC 00:0c:29:b0:3d:5d (claiming 192.168.94.129)
+[2026-12-04 05:43:53.015 +0300] [MEDIUM] R3-UNSOLICITED-REPLY: unsolicited ARP reply: 00:50:56:c0:00:01 tells 192.168.94.128 that 192.168.94.129 is at 00:0c:29:b0:3d:5d (no matching request seen)
+[2026-12-04 05:43:53.015 +0300] [CRITICAL] R1-IP-MAC-CHANGE: GATEWAY 192.168.94.129 changed MAC: was 00:50:56:c0:00:01, now claimed by 00:0c:29:b0:3d:5d (possible ARP spoofing / MITM) [1 repeats suppressed]
+[2026-12-04 05:43:54.015 +0300] [MEDIUM] R6-ETH-ARP-MISMATCH: Ethernet source 00:50:56:c0:00:01 differs from ARP sender MAC 00:0c:29:fa:dd:34 (claiming 192.168.94.128)
+[2026-12-04 05:43:54.015 +0300] [MEDIUM] R3-UNSOLICITED-REPLY: unsolicited ARP reply: 00:50:56:c0:00:01 tells 192.168.94.129 that 192.168.94.128 is at 00:0c:29:fa:dd:34 (no matching request seen)
+[2026-12-04 05:43:54.015 +0300] [HIGH] R1-IP-MAC-CHANGE: 192.168.94.128 changed MAC: was 00:50:56:c0:00:01, now claimed by 00:0c:29:fa:dd:34 (possible ARP spoofing / MITM)
+[2026-12-04 05:43:54.889 +0300] [MEDIUM] R3-UNSOLICITED-REPLY: unsolicited ARP reply: 00:50:56:c0:00:01 tells 192.168.94.128 that 192.168.94.129 is at 00:50:56:c0:00:01 (no matching request seen) [19 repeats suppressed]
+[2026-12-04 05:43:54.889 +0300] [CRITICAL] R1-IP-MAC-CHANGE: GATEWAY 192.168.94.129 changed MAC: was 00:0c:29:b0:3d:5d, now claimed by 00:50:56:c0:00:01 (possible ARP spoofing / MITM) [1 repeats suppressed]
+[2026-12-04 05:43:54.889 +0300] [HIGH] R2-MAC-MANY-IPS: 00:50:56:c0:00:01 claims 3 IP addresses: 192.168.94.1, 192.168.94.128, 192.168.94.129 (threshold 3) [40 repeats suppressed]
+[2026-12-04 05:43:54.889 +0300] [MEDIUM] R3-UNSOLICITED-REPLY: unsolicited ARP reply: 00:50:56:c0:00:01 tells 192.168.94.129 that 192.168.94.128 is at 00:50:56:c0:00:01 (no matching request seen) [19 repeats suppressed]
+[2026-12-04 05:43:54.889 +0300] [HIGH] R1-IP-MAC-CHANGE: 192.168.94.128 changed MAC: was 00:0c:29:fa:dd:34, now claimed by 00:50:56:c0:00:01 (possible ARP spoofing / MITM)
+[2026-12-04 05:43:58.015 +0300] [HIGH] R4-REPLY-RATE: ARP reply flood: 00:50:56:c0:00:01 sent 20 replies in the last 10s (threshold 5) [45 repeats suppressed]
+
+===== arp-ids summary =====
+frames seen:        167
+ARP packets:        116 (8 requests, 108 replies)
+alerts shown:       24 (308 repeats suppressed by cooldown)
+alerts by severity:
+  CRITICAL  4
+  HIGH      10
+  MEDIUM    10
+  LOW       0
+  INFO      0
+alerts by rule:
+  R1-IP-MAC-CHANGE      8
+  R2-MAC-MANY-IPS       3
+  R3-UNSOLICITED-REPLY  8
+  R4-REPLY-RATE         3
+  R6-ETH-ARP-MISMATCH   2
+final ARP table (3 entries):
+  192.168.94.1    -> 00:50:56:c0:00:01
+  192.168.94.128  -> 00:50:56:c0:00:01
+  192.168.94.129  -> 00:50:56:c0:00:01  (gateway)
