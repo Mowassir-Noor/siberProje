@@ -1,0 +1,32 @@
+$ ./target/release/arp-ids --pcap tests/data/benign.pcap --gateway-ip 192.168.56.1 --log-file test-results/pcap_benign_alerts.log
+arp-ids 0.1.0 - ARP spoofing detector
+  source:         pcap file tests/data/benign.pcap
+  gateway:        192.168.56.1 (MAC not pinned)
+  learning phase: 60s
+  thresholds:     >= 3 IPs per MAC in 300s, > 5 replies per MAC in 10s
+  cooldown:       30s
+  log file:       test-results/pcap_benign_alerts.log
+
+[2026-01-01 10:01:41.000 +0000] [LOW] GRATUITOUS-ARP: gratuitous ARP: 192.168.56.104 announces itself at 08:00:27:aa:00:68
+[2026-01-01 10:01:41.000 +0000] [INFO] NEW-HOST: new host: 192.168.56.104 is at 08:00:27:aa:00:68
+
+===== arp-ids summary =====
+frames seen:        124
+ARP packets:        124 (63 requests, 61 replies)
+alerts shown:       2 (0 repeats suppressed by cooldown)
+alerts by severity:
+  CRITICAL  0
+  HIGH      0
+  MEDIUM    0
+  LOW       1
+  INFO      1
+alerts by rule:
+  NEW-HOST              1
+  GRATUITOUS-ARP        1
+final ARP table (5 entries):
+  192.168.56.1    -> 52:54:00:aa:00:01  (gateway)
+  192.168.56.101  -> 08:00:27:aa:00:65
+  192.168.56.102  -> 08:00:27:aa:00:66
+  192.168.56.103  -> 08:00:27:aa:00:67
+  192.168.56.104  -> 08:00:27:aa:00:68
+[exit code 0]

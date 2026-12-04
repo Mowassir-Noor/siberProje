@@ -1,0 +1,2 @@
+    Checking arp-ids v0.1.0 (/home/claude/arp-ids)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.34s

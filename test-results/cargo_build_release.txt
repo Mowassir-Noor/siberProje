@@ -1,0 +1,2 @@
+   Compiling arp-ids v0.1.0 (/home/claude/arp-ids)
+    Finished `release` profile [optimized] target(s) in 2.13s

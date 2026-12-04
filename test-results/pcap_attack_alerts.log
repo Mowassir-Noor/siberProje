@@ -1,0 +1,13 @@
+[2026-01-01 10:01:32.000 +0000] [MEDIUM] R3-UNSOLICITED-REPLY: unsolicited ARP reply: 08:00:27:de:ad:66 tells 192.168.56.101 that 192.168.56.1 is at 08:00:27:de:ad:66 (no matching request seen)
+[2026-01-01 10:01:32.000 +0000] [CRITICAL] R1-IP-MAC-CHANGE: GATEWAY 192.168.56.1 changed MAC: was 52:54:00:aa:00:01, now claimed by 08:00:27:de:ad:66 (possible ARP spoofing / MITM)
+[2026-01-01 10:01:32.009 +0000] [MEDIUM] R3-UNSOLICITED-REPLY: unsolicited ARP reply: 08:00:27:de:ad:66 tells 192.168.56.1 that 192.168.56.101 is at 08:00:27:de:ad:66 (no matching request seen)
+[2026-01-01 10:01:32.009 +0000] [HIGH] R1-IP-MAC-CHANGE: 192.168.56.101 changed MAC: was 08:00:27:aa:00:65, now claimed by 08:00:27:de:ad:66 (possible ARP spoofing / MITM)
+[2026-01-01 10:01:32.009 +0000] [HIGH] R2-MAC-MANY-IPS: 08:00:27:de:ad:66 claims 3 IP addresses: 192.168.56.1, 192.168.56.66, 192.168.56.101 (threshold 3)
+[2026-01-01 10:01:34.009 +0000] [HIGH] R4-REPLY-RATE: ARP reply flood: 08:00:27:de:ad:66 sent 6 replies in the last 10s (threshold 5)
+[2026-01-01 10:01:40.500 +0000] [HIGH] R1-IP-MAC-CHANGE: 192.168.56.101 changed MAC: was 08:00:27:de:ad:66, now claimed by 08:00:27:aa:00:65 (possible ARP spoofing / MITM)
+[2026-01-01 10:01:40.500 +0000] [CRITICAL] R1-IP-MAC-CHANGE: GATEWAY 192.168.56.1 changed MAC: was 08:00:27:de:ad:66, now claimed by 52:54:00:aa:00:01 (possible ARP spoofing / MITM)
+[2026-01-01 10:02:02.000 +0000] [MEDIUM] R6-ETH-ARP-MISMATCH: Ethernet source 08:00:27:de:ad:66 differs from ARP sender MAC 52:54:00:aa:00:01 (claiming 192.168.56.1)
+[2026-01-01 10:02:02.000 +0000] [MEDIUM] R3-UNSOLICITED-REPLY: unsolicited ARP reply: 08:00:27:de:ad:66 tells 192.168.56.101 that 192.168.56.1 is at 52:54:00:aa:00:01 (no matching request seen)
+[2026-01-01 10:02:02.009 +0000] [MEDIUM] R6-ETH-ARP-MISMATCH: Ethernet source 08:00:27:de:ad:66 differs from ARP sender MAC 08:00:27:aa:00:65 (claiming 192.168.56.101)
+[2026-01-01 10:02:02.009 +0000] [MEDIUM] R3-UNSOLICITED-REPLY: unsolicited ARP reply: 08:00:27:de:ad:66 tells 192.168.56.1 that 192.168.56.101 is at 08:00:27:aa:00:65 (no matching request seen)
+[2026-01-01 10:02:04.009 +0000] [HIGH] R4-REPLY-RATE: ARP reply flood: 08:00:27:de:ad:66 sent 21 replies in the last 10s (threshold 5) [59 repeats suppressed]

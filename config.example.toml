@@ -1,0 +1,40 @@
+# arp-ids example configuration.
+# Copy to config.toml and run:  sudo ./target/release/arp-ids -c config.toml
+# Every key is optional; command-line flags override the values here.
+
+# Interface to capture on (see: arp-ids --list-interfaces).
+interface = "eth0"
+
+# Alerts are appended to this file (plain text, one alert per line).
+log_file = "arp-ids-alerts.log"
+
+# The default gateway of the LAN. A MAC change for this IP is CRITICAL
+# instead of HIGH. Check yours with:  ip route | grep default
+gateway_ip = "192.168.56.1"
+
+# Optional: pin the gateway's real MAC address. Any other MAC claiming
+# gateway_ip is then reported as CRITICAL immediately, even during the
+# learning phase. Check yours (BEFORE any attack) with:  ip neigh show
+# gateway_mac = "52:54:00:aa:00:01"
+
+# Learning phase: for this many seconds after start the IP->MAC table is
+# only built; rule 1 (IP changed MAC) does not alert yet.
+learning_seconds = 60
+
+# Rule 2: alert when one MAC claims at least this many different IPs
+# within mac_ip_window_seconds.
+mac_ip_threshold = 3
+mac_ip_window_seconds = 300
+
+# Rule 4: alert when one MAC sends MORE than this many ARP replies
+# within reply_rate_window_seconds.
+reply_rate_threshold = 5
+reply_rate_window_seconds = 10
+
+# Rule 3: a reply is "solicited" if a matching request was seen at most
+# this many seconds earlier.
+request_match_seconds = 5
+
+# The same alert (same rule and same hosts) is printed at most once per
+# this many seconds. 0 disables de-duplication.
+cooldown_seconds = 30

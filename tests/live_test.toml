@@ -1,0 +1,12 @@
+# Settings for tests/run_live_test.sh.
+# inject_live.py replays the pcap scenario 10x faster than real time, so every
+# time value here is the default divided by 10. Thresholds are the defaults.
+interface = "arpids0"
+gateway_ip = "192.168.56.1"
+learning_seconds = 6
+mac_ip_threshold = 3
+mac_ip_window_seconds = 30
+reply_rate_threshold = 5
+reply_rate_window_seconds = 1
+request_match_seconds = 0.5
+cooldown_seconds = 3

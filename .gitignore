@@ -1,0 +1,4 @@
+/target
+arp-ids-alerts.log
+config.toml
+__pycache__/

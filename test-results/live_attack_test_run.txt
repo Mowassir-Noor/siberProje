@@ -1,0 +1,69 @@
+created veth pair arpids0 <-> arpids1 (both up)
+[inject] 154 fake ARP frames (attack) on arpids1, 15.2 s at speed x10
+[inject] done
+----- arp-ids terminal output (test-results/live_attack_output.txt) -----
+arp-ids 0.1.0 - ARP spoofing detector
+  source:         live capture on arpids0
+  gateway:        192.168.56.1 (MAC not pinned)
+  learning phase: 6s
+  thresholds:     >= 3 IPs per MAC in 30s, > 5 replies per MAC in 1s
+  cooldown:       3s
+  log file:       test-results/live_attack_alerts.log
+
+Capturing... press Ctrl-C to stop and print the summary.
+
+[2026-12-04 01:56:30.310 +0000] [MEDIUM] R3-UNSOLICITED-REPLY: unsolicited ARP reply: 08:00:27:de:ad:66 tells 192.168.56.101 that 192.168.56.1 is at 08:00:27:de:ad:66 (no matching request seen)
+[2026-12-04 01:56:30.310 +0000] [CRITICAL] R1-IP-MAC-CHANGE: GATEWAY 192.168.56.1 changed MAC: was 52:54:00:aa:00:01, now claimed by 08:00:27:de:ad:66 (possible ARP spoofing / MITM)
+[2026-12-04 01:56:30.311 +0000] [MEDIUM] R3-UNSOLICITED-REPLY: unsolicited ARP reply: 08:00:27:de:ad:66 tells 192.168.56.1 that 192.168.56.101 is at 08:00:27:de:ad:66 (no matching request seen)
+[2026-12-04 01:56:30.311 +0000] [HIGH] R1-IP-MAC-CHANGE: 192.168.56.101 changed MAC: was 08:00:27:aa:00:65, now claimed by 08:00:27:de:ad:66 (possible ARP spoofing / MITM)
+[2026-12-04 01:56:30.311 +0000] [HIGH] R2-MAC-MANY-IPS: 08:00:27:de:ad:66 claims 3 IP addresses: 192.168.56.1, 192.168.56.66, 192.168.56.101 (threshold 3)
+[2026-12-04 01:56:30.511 +0000] [HIGH] R4-REPLY-RATE: ARP reply flood: 08:00:27:de:ad:66 sent 6 replies in the last 1s (threshold 5)
+[2026-12-04 01:56:31.160 +0000] [HIGH] R1-IP-MAC-CHANGE: 192.168.56.101 changed MAC: was 08:00:27:de:ad:66, now claimed by 08:00:27:aa:00:65 (possible ARP spoofing / MITM)
+[2026-12-04 01:56:31.160 +0000] [CRITICAL] R1-IP-MAC-CHANGE: GATEWAY 192.168.56.1 changed MAC: was 08:00:27:de:ad:66, now claimed by 52:54:00:aa:00:01 (possible ARP spoofing / MITM)
+[2026-12-04 01:56:33.310 +0000] [MEDIUM] R6-ETH-ARP-MISMATCH: Ethernet source 08:00:27:de:ad:66 differs from ARP sender MAC 52:54:00:aa:00:01 (claiming 192.168.56.1)
+[2026-12-04 01:56:33.310 +0000] [MEDIUM] R3-UNSOLICITED-REPLY: unsolicited ARP reply: 08:00:27:de:ad:66 tells 192.168.56.101 that 192.168.56.1 is at 52:54:00:aa:00:01 (no matching request seen)
+[2026-12-04 01:56:33.311 +0000] [MEDIUM] R6-ETH-ARP-MISMATCH: Ethernet source 08:00:27:de:ad:66 differs from ARP sender MAC 08:00:27:aa:00:65 (claiming 192.168.56.101)
+[2026-12-04 01:56:33.311 +0000] [MEDIUM] R3-UNSOLICITED-REPLY: unsolicited ARP reply: 08:00:27:de:ad:66 tells 192.168.56.1 that 192.168.56.101 is at 08:00:27:aa:00:65 (no matching request seen)
+[2026-12-04 01:56:33.610 +0000] [HIGH] R4-REPLY-RATE: ARP reply flood: 08:00:27:de:ad:66 sent 20 replies in the last 1s (threshold 5) [60 repeats suppressed]
+
+===== arp-ids summary =====
+frames seen:        154
+ARP packets:        154 (42 requests, 112 replies)
+alerts shown:       13 (199 repeats suppressed by cooldown)
+alerts by severity:
+  CRITICAL  2
+  HIGH      5
+  MEDIUM    6
+  LOW       0
+  INFO      0
+alerts by rule:
+  R1-IP-MAC-CHANGE      4
+  R2-MAC-MANY-IPS       1
+  R3-UNSOLICITED-REPLY  4
+  R4-REPLY-RATE         2
+  R6-ETH-ARP-MISMATCH   2
+final ARP table (4 entries):
+  192.168.56.1    -> 52:54:00:aa:00:01  (gateway)
+  192.168.56.66   -> 08:00:27:de:ad:66
+  192.168.56.101  -> 08:00:27:aa:00:65
+  192.168.56.102  -> 08:00:27:aa:00:66
+----- checks -----
+PASS: arp-ids exited cleanly after SIGINT (exit code 0)
+PASS: summary printed on shutdown
+PASS: final ARP table printed
+PASS: all 154 injected frames captured, each exactly once
+PASS: terminal output has [CRITICAL\] R1-IP-MAC-CHANGE
+PASS: log file has        [CRITICAL\] R1-IP-MAC-CHANGE
+PASS: terminal output has [HIGH\] R1-IP-MAC-CHANGE
+PASS: log file has        [HIGH\] R1-IP-MAC-CHANGE
+PASS: terminal output has [HIGH\] R2-MAC-MANY-IPS
+PASS: log file has        [HIGH\] R2-MAC-MANY-IPS
+PASS: terminal output has [MEDIUM\] R3-UNSOLICITED-REPLY
+PASS: log file has        [MEDIUM\] R3-UNSOLICITED-REPLY
+PASS: terminal output has [HIGH\] R4-REPLY-RATE
+PASS: log file has        [HIGH\] R4-REPLY-RATE
+PASS: terminal output has [MEDIUM\] R6-ETH-ARP-MISMATCH
+PASS: log file has        [MEDIUM\] R6-ETH-ARP-MISMATCH
+PASS: log file has the same 13 alert lines as the terminal (log: 13)
+LIVE TEST (attack): PASSED
+deleted veth pair arpids0 <-> arpids1

@@ -1,0 +1,64 @@
+   Compiling arp-ids v0.1.0 (/home/claude/arp-ids)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.53s
+     Running unittests src/lib.rs (target/debug/deps/arp_ids-ed4b4057d6232095)
+
+running 31 tests
+test arp::tests::rejects_non_arp_and_truncated ... ok
+test arp::tests::parses_arp_reply ... ok
+test arp::tests::parses_vlan_tagged_arp ... ok
+test arp::tests::mac_parse_and_display_round_trip ... ok
+test config::tests::bad_config_is_rejected ... ok
+test config::tests::partial_config_keeps_defaults ... ok
+test config::tests::example_config_parses_and_applies ... ok
+test engine::tests::arp_probe_with_zero_sender_ip_is_ignored ... ok
+test engine::tests::gratuitous_arp_is_low_not_unsolicited ... ok
+test engine::tests::gratuitous_arp_that_changes_a_binding_triggers_rule1 ... ok
+test engine::tests::learning_clock_can_be_started_explicitly ... ok
+test engine::tests::learning_phase_suppresses_rule1_and_new_host ... ok
+test engine::tests::cooldown_bounds_alerts_when_binding_flip_flops ... ok
+test engine::tests::cooldown_deduplicates_a_continuous_spoof ... ok
+test engine::tests::rule1_also_fires_on_spoofed_request ... ok
+test engine::tests::rule1_ip_changes_mac_is_high ... ok
+test engine::tests::rule1_gateway_change_is_critical ... ok
+test engine::tests::rule2_old_claims_expire ... ok
+test engine::tests::rule3_unsolicited_reply ... ok
+test engine::tests::rule3_solicited_reply_is_fine_but_only_once_and_only_in_time ... ok
+test engine::tests::rule2_one_mac_claims_many_ips ... ok
+test engine::tests::rule5_pinned_gateway ... ok
+test engine::tests::rule4_reply_rate ... ok
+test engine::tests::rule6_ethernet_source_differs_from_arp_sender ... ok
+test engine::tests::stats_count_alerts_by_severity_and_rule ... ok
+test output::tests::alert_line_contains_severity_rule_and_message ... ok
+test pcap::tests::reads_big_endian_nanosecond_file ... ok
+test pcap::tests::reads_little_endian_microsecond_file ... ok
+test pcap::tests::rejects_bad_files ... ok
+test engine::tests::rule4_slow_replies_do_not_trigger ... ok
+test engine::tests::benign_traffic_produces_no_alerts ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/main.rs (target/debug/deps/arp_ids-3a35b188e36bfa7b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/pcap_replay.rs (target/debug/deps/pcap_replay-5f797556899d227d)
+
+running 7 tests
+test benign_capture_has_no_serious_alerts ... ok
+test attack_is_still_detected_with_zero_learning_and_no_gateway_configured ... ok
+test attack_capture_triggers_rules_1_to_4 ... ok
+test attack_capture_with_pinned_gateway_triggers_rule_5 ... ok
+test binary_replays_benign_capture_without_serious_alerts ... ok
+test binary_rejects_bad_input ... ok
+test binary_replays_attack_capture_and_writes_log ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests arp_ids
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

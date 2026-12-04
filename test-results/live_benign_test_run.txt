@@ -1,0 +1,50 @@
+created veth pair arpids0 <-> arpids1 (both up)
+[inject] 124 fake ARP frames (benign) on arpids1, 17.5 s at speed x10
+[inject] done
+----- arp-ids terminal output (test-results/live_benign_output.txt) -----
+arp-ids 0.1.0 - ARP spoofing detector
+  source:         live capture on arpids0
+  gateway:        192.168.56.1 (MAC not pinned)
+  learning phase: 6s
+  thresholds:     >= 3 IPs per MAC in 30s, > 5 replies per MAC in 1s
+  cooldown:       3s
+  log file:       test-results/live_benign_alerts.log
+
+Capturing... press Ctrl-C to stop and print the summary.
+
+[2026-12-04 01:56:48.844 +0000] [LOW] GRATUITOUS-ARP: gratuitous ARP: 192.168.56.104 announces itself at 08:00:27:aa:00:68
+[2026-12-04 01:56:48.844 +0000] [INFO] NEW-HOST: new host: 192.168.56.104 is at 08:00:27:aa:00:68
+
+===== arp-ids summary =====
+frames seen:        124
+ARP packets:        124 (63 requests, 61 replies)
+alerts shown:       2 (0 repeats suppressed by cooldown)
+alerts by severity:
+  CRITICAL  0
+  HIGH      0
+  MEDIUM    0
+  LOW       1
+  INFO      1
+alerts by rule:
+  NEW-HOST              1
+  GRATUITOUS-ARP        1
+final ARP table (5 entries):
+  192.168.56.1    -> 52:54:00:aa:00:01  (gateway)
+  192.168.56.101  -> 08:00:27:aa:00:65
+  192.168.56.102  -> 08:00:27:aa:00:66
+  192.168.56.103  -> 08:00:27:aa:00:67
+  192.168.56.104  -> 08:00:27:aa:00:68
+----- checks -----
+PASS: arp-ids exited cleanly after SIGINT (exit code 0)
+PASS: summary printed on shutdown
+PASS: final ARP table printed
+PASS: all 124 injected frames captured, each exactly once
+PASS: no MEDIUM alert in terminal output
+PASS: no MEDIUM alert in log file
+PASS: no HIGH alert in terminal output
+PASS: no HIGH alert in log file
+PASS: no CRITICAL alert in terminal output
+PASS: no CRITICAL alert in log file
+PASS: log file has the same 2 alert lines as the terminal (log: 2)
+LIVE TEST (benign): PASSED
+deleted veth pair arpids0 <-> arpids1

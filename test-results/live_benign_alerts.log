@@ -1,0 +1,2 @@
+[2026-12-04 01:56:48.844 +0000] [LOW] GRATUITOUS-ARP: gratuitous ARP: 192.168.56.104 announces itself at 08:00:27:aa:00:68
+[2026-12-04 01:56:48.844 +0000] [INFO] NEW-HOST: new host: 192.168.56.104 is at 08:00:27:aa:00:68
