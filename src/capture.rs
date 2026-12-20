@@ -10,6 +10,7 @@ use pnet::datalink::{self, Channel, Config};
 use crate::arp::parse_frame;
 use crate::engine::Engine;
 use crate::output::Reporter;
+use crate::web::Dashboard;
 
 /// Current time as seconds since the Unix epoch.
 pub fn now_seconds() -> f64 {
@@ -40,12 +41,14 @@ pub fn list_interfaces() {
 }
 
 /// Capture on `interface_name` until `keep_running` becomes false (Ctrl-C).
+/// If a web dashboard is given, its state is updated as packets arrive.
 /// Returns the number of frames seen (all protocols).
 pub fn run_live(
     interface_name: &str,
     engine: &mut Engine,
     reporter: &mut Reporter,
     keep_running: &AtomicBool,
+    dashboard: Option<&Dashboard>,
 ) -> Result<u64, String> {
     let interface = datalink::interfaces()
         .into_iter()
@@ -78,14 +81,20 @@ pub fn run_live(
 
     engine.set_start_time(now_seconds());
     let mut frames_seen = 0u64;
+    // Last time the dashboard was refreshed without an ARP packet (idle tick).
+    let mut last_tick = 0.0f64;
 
     while keep_running.load(Ordering::SeqCst) {
         match rx.next() {
             Ok(frame) => {
                 frames_seen += 1;
                 if let Some(event) = parse_frame(frame) {
-                    let alerts = engine.process(&event, now_seconds());
+                    let now = now_seconds();
+                    let alerts = engine.process(&event, now);
                     reporter.report_all(&alerts);
+                    if let Some(dash) = dashboard {
+                        dash.update(engine, frames_seen, now, true, &alerts);
+                    }
                 }
             }
             // Timeout or interrupted by a signal: just check `keep_running` again.
@@ -95,6 +104,14 @@ pub fn run_live(
                     ErrorKind::TimedOut | ErrorKind::WouldBlock | ErrorKind::Interrupted
                 ) => {}
             Err(e) => return Err(format!("capture error on {interface_name}: {e}")),
+        }
+        // Keep the dashboard's clock and frame counter moving on a quiet network.
+        if let Some(dash) = dashboard {
+            let now = now_seconds();
+            if now - last_tick >= 0.5 {
+                last_tick = now;
+                dash.update(engine, frames_seen, now, false, &[]);
+            }
         }
     }
     Ok(frames_seen)
