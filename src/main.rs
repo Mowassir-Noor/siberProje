@@ -1,11 +1,12 @@
 //! arp-ids command-line program. See README.md.
 
 use std::io::IsTerminal;
-use std::net::Ipv4Addr;
+use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use clap::Parser;
 
@@ -15,6 +16,7 @@ use arp_ids::config::{parse_ip, parse_mac, FileConfig, Settings};
 use arp_ids::engine::Engine;
 use arp_ids::output::{format_summary, Reporter};
 use arp_ids::pcap::PcapReader;
+use arp_ids::web::{self, Dashboard, RunInfo};
 
 /// Lightweight ARP-spoofing (man-in-the-middle) detector.
 ///
@@ -77,6 +79,16 @@ struct Cli {
     /// Disable colored output
     #[arg(long)]
     no_color: bool,
+
+    /// Serve a read-only web dashboard, e.g. --web 8080 or --web 127.0.0.1:8080
+    /// (no login: keep it on localhost unless the network is trusted)
+    #[arg(long, value_name = "ADDR", value_parser = web::parse_web_addr)]
+    web: Option<SocketAddr>,
+
+    /// Offline mode: replay at this multiple of real time (1 = original timing).
+    /// Default: as fast as possible
+    #[arg(long, value_name = "FACTOR")]
+    replay_speed: Option<f64>,
 }
 
 /// Defaults, then the config file, then the command line.
@@ -146,14 +158,43 @@ fn print_banner(settings: &Settings, source: &str, log_file: Option<&str>) {
 
 /// Offline mode: feed every packet of a pcap file through the engine,
 /// using the timestamps stored in the file. Returns the number of frames read.
-fn replay_pcap(path: &Path, engine: &mut Engine, reporter: &mut Reporter) -> Result<u64, String> {
+///
+/// With `speed = Some(x)` the packets are paced at x times their original
+/// timing (for showing a recorded attack on the dashboard); Ctrl-C stops early.
+fn replay_pcap(
+    path: &Path,
+    engine: &mut Engine,
+    reporter: &mut Reporter,
+    speed: Option<f64>,
+    dashboard: Option<&Dashboard>,
+    keep_running: &AtomicBool,
+) -> Result<u64, String> {
     let mut reader = PcapReader::open(path)?;
     let mut frames_seen = 0u64;
+    let started = Instant::now();
+    let mut first_ts: Option<f64> = None;
     while let Some(packet) = reader.next_packet()? {
+        if let Some(speed) = speed {
+            let offset = (packet.timestamp - *first_ts.get_or_insert(packet.timestamp)) / speed;
+            // Sleep in small steps so Ctrl-C is noticed during long gaps.
+            while keep_running.load(Ordering::SeqCst) {
+                let wait = offset - started.elapsed().as_secs_f64();
+                if wait <= 0.0 {
+                    break;
+                }
+                std::thread::sleep(Duration::from_secs_f64(wait.min(0.2)));
+            }
+        }
+        if !keep_running.load(Ordering::SeqCst) {
+            break;
+        }
         frames_seen += 1;
         if let Some(event) = parse_frame(&packet.data) {
             let alerts = engine.process(&event, packet.timestamp);
             reporter.report_all(&alerts);
+            if let Some(dash) = dashboard {
+                dash.update(engine, frames_seen, packet.timestamp, true, &alerts);
+            }
         }
     }
     Ok(frames_seen)
@@ -171,32 +212,91 @@ fn run(cli: Cli) -> Result<(), String> {
     } else {
         Some(settings.log_file.as_str())
     };
+    if let Some(speed) = cli.replay_speed {
+        if cli.pcap.is_none() {
+            return Err("--replay-speed only applies to --pcap replays".to_string());
+        }
+        if !(speed.is_finite() && speed > 0.0) {
+            return Err("--replay-speed must be a positive number".to_string());
+        }
+    }
     let use_color = !cli.no_color && std::io::stdout().is_terminal();
     let mut reporter = Reporter::new(use_color, log_file)?;
     let mut engine = Engine::new(settings.engine.clone());
 
+    let source = match &cli.pcap {
+        Some(path) => format!("pcap file {}", path.display()),
+        None => match settings.interface.as_deref() {
+            Some(interface) => format!("live capture on {interface}"),
+            None => {
+                return Err(
+                    "no interface given: use -i <name>, set 'interface' in the config file, \
+                            or use --pcap <file> (see --list-interfaces)"
+                        .to_string(),
+                )
+            }
+        },
+    };
+
+    // Ctrl-C (and SIGTERM) only flips a flag; the capture loop then stops cleanly.
+    let keep_running = Arc::new(AtomicBool::new(true));
+    let flag = keep_running.clone();
+    ctrlc::set_handler(move || flag.store(false, Ordering::SeqCst))
+        .map_err(|e| format!("cannot install Ctrl-C handler: {e}"))?;
+
+    print_banner(&settings, &source, log_file);
+
+    let dashboard = match cli.web {
+        Some(addr) => {
+            let dash = Dashboard::new(RunInfo {
+                version: env!("CARGO_PKG_VERSION"),
+                source: source.clone(),
+                gateway_ip: settings.engine.gateway_ip.map(|ip| ip.to_string()),
+                gateway_mac: settings.engine.gateway_mac.map(|m| m.to_string()),
+                learning_seconds: settings.engine.learning_seconds,
+                cooldown_seconds: settings.engine.cooldown_seconds,
+            });
+            let bound = web::serve(addr, dash.clone())?;
+            println!("Web dashboard:  http://{bound}/");
+            if !bound.ip().is_loopback() {
+                println!(
+                    "  warning: the dashboard has no login and is reachable from the network on {}",
+                    bound.ip()
+                );
+            }
+            println!();
+            Some(dash)
+        }
+        None => None,
+    };
+
     let frames_seen = if let Some(path) = &cli.pcap {
-        print_banner(
-            &settings,
-            &format!("pcap file {}", path.display()),
-            log_file,
-        );
-        replay_pcap(path, &mut engine, &mut reporter)?
-    } else {
-        let interface = settings.interface.as_deref().ok_or(
-            "no interface given: use -i <name>, set 'interface' in the config file, \
-             or use --pcap <file> (see --list-interfaces)",
+        let frames = replay_pcap(
+            path,
+            &mut engine,
+            &mut reporter,
+            cli.replay_speed,
+            dashboard.as_deref(),
+            &keep_running,
         )?;
-
-        // Ctrl-C (and SIGTERM) only flips a flag; the capture loop then stops cleanly.
-        let keep_running = Arc::new(AtomicBool::new(true));
-        let flag = keep_running.clone();
-        ctrlc::set_handler(move || flag.store(false, Ordering::SeqCst))
-            .map_err(|e| format!("cannot install Ctrl-C handler: {e}"))?;
-
-        print_banner(&settings, &format!("live capture on {interface}"), log_file);
+        if let Some(dash) = &dashboard {
+            dash.set_finished();
+            println!("\nReplay finished. The dashboard stays available; press Ctrl-C to quit.");
+            while keep_running.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(200));
+            }
+        }
+        frames
+    } else {
+        let interface = settings.interface.as_deref().unwrap_or_default();
         println!("Capturing... press Ctrl-C to stop and print the summary.\n");
-        capture::run_live(interface, &mut engine, &mut reporter, &keep_running)?
+        capture::run_live(
+            interface,
+            &mut engine,
+            &mut reporter,
+            &keep_running,
+            dashboard.as_deref(),
+        )?
     };
 
     print!("{}", format_summary(&engine, frames_seen));

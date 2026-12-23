@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>arp-ids dashboard</title>
+<style>
+  :root {
+    --bg: #0b1220; --panel: #121b2c; --panel-2: #172238; --line: #23314a;
+    --text: #e6ebf2; --muted: #8b98ad; --faint: #5d6b82;
+    --accent: #3ccfb0;
+    --crit: #ff4d5e; --high: #ff8a3d; --med: #f2c14e; --low: #57c785; --info: #7f8ea6;
+    --ok: #3ccf8e; --learn: #5aa9ff;
+    --mono: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 18px 24px 28px; }
+
+  /* header */
+  header { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 14px; }
+  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand b { font-size: 22px; letter-spacing: .2px; }
+  .brand span { color: var(--muted); font-size: 13px; }
+  .meta { display: flex; gap: 18px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+  .meta strong { color: var(--text); font-weight: 600; font-family: var(--mono); font-size: 12.5px; }
+  .conn { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgba(60,207,142,.18); }
+  .conn.down .dot { background: var(--crit); box-shadow: 0 0 0 3px rgba(255,77,94,.2); }
+
+  /* status banner */
+  .status { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center;
+    padding: 18px 22px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line);
+    margin-bottom: 16px; transition: background .3s, border-color .3s; }
+  .status .icon { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 26px; font-weight: 800; color: #0b1220; background: var(--learn); }
+  .status h1 { margin: 0; font-size: 24px; line-height: 1.2; }
+  .status p { margin: 3px 0 0; color: var(--muted); }
+  .status .side { text-align: right; color: var(--muted); font-size: 13px; }
+  .status .side strong { display: block; color: var(--text); font-size: 20px; font-family: var(--mono); }
+  .progress { height: 6px; border-radius: 4px; background: var(--line); margin-top: 10px; overflow: hidden; max-width: 520px; }
+  .progress i { display: block; height: 100%; width: 0; background: var(--learn); border-radius: 4px; transition: width .5s linear; }
+  .status.clear { border-color: rgba(60,207,142,.45); }
+  .status.clear .icon { background: var(--ok); }
+  .status.attack { background: #2a1119; border-color: var(--crit); animation: pulse 1.6s ease-in-out infinite; }
+  .status.attack .icon { background: var(--crit); color: #fff; }
+  .status.attack p { color: #ffc2c8; font-family: var(--mono); font-size: 13px; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,77,94,.0); } 50% { box-shadow: 0 0 0 6px rgba(255,77,94,.22); } }
+
+  /* KPI tiles */
+  .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+  .kpi .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px;
+    display: flex; align-items: center; gap: 7px; }
+  .kpi .value { font-size: 30px; font-weight: 700; font-family: var(--mono); line-height: 1.2; margin-top: 4px; }
+  .kpi .sub { color: var(--faint); font-size: 12px; }
+  .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .kpi.hot { border-color: currentColor; }
+
+  /* layout */
+  .grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; min-width: 0; }
+  .panel h2 { margin: 0 0 2px; font-size: 16px; }
+  .panel .hint { margin: 0 0 12px; color: var(--muted); font-size: 12.5px; }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+
+  /* timeline */
+  #timeline { width: 100%; height: 150px; display: block; }
+  #timeline .bar { fill: #3a4a66; }
+  #timeline .bar.CRITICAL { fill: var(--crit); } #timeline .bar.HIGH { fill: var(--high); }
+  #timeline .bar.MEDIUM { fill: var(--med); } #timeline .bar.LOW { fill: var(--low); } #timeline .bar.INFO { fill: var(--info); }
+  #timeline .hit { fill: transparent; cursor: crosshair; }
+  #timeline .hit:hover + .bar, #timeline .bar.hover { opacity: .75; }
+  #timeline .grid-l { stroke: var(--line); stroke-width: 1; }
+  #timeline text { fill: var(--faint); font-size: 11px; font-family: var(--mono); }
+  .keys { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .keys span { display: inline-flex; align-items: center; gap: 6px; }
+  .tip { position: fixed; pointer-events: none; background: #0a1020; border: 1px solid var(--line); color: var(--text);
+    padding: 7px 10px; border-radius: 8px; font-size: 12.5px; font-family: var(--mono); display: none; z-index: 5;
+    box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+
+  /* alert feed */
+  .chips { display: flex; gap: 6px; }
+  .chip { background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); border-radius: 999px;
+    padding: 4px 11px; font-size: 12.5px; cursor: pointer; font-family: inherit; }
+  .chip[aria-pressed="true"] { color: var(--text); border-color: var(--accent); background: rgba(60,207,176,.12); }
+  #feed { list-style: none; margin: 0; padding: 0; max-height: 470px; overflow-y: auto; }
+  #feed li { display: grid; grid-template-columns: 96px 1fr; gap: 4px 12px; padding: 10px 6px; border-top: 1px solid var(--line); }
+  #feed li:first-child { border-top: 0; }
+  #feed li.new { animation: flash 2.2s ease-out; }
+  @keyframes flash { from { background: rgba(255,255,255,.10); } to { background: transparent; } }
+  .sev { font: 700 11.5px var(--mono); padding: 3px 0; border-radius: 6px; text-align: center; color: #0b1220; align-self: start; }
+  .sev.CRITICAL { background: var(--crit); color: #fff; } .sev.HIGH { background: var(--high); }
+  .sev.MEDIUM { background: var(--med); } .sev.LOW { background: var(--low); } .sev.INFO { background: var(--info); }
+  .line1 { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .rule { font: 600 13px var(--mono); color: #9fd8ff; }
+  .when { font: 12px var(--mono); color: var(--faint); }
+  .msg { grid-column: 2; color: var(--text); font-size: 13.5px; overflow-wrap: anywhere; }
+  .empty { color: var(--muted); padding: 22px 6px; text-align: center; }
+  #feed li.empty { display: block; }
+
+  /* table */
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .5px;
+    padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.mono { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+  tr.bad td { background: rgba(255,77,94,.10); }
+  tr.bad td:first-child { box-shadow: inset 3px 0 0 var(--crit); }
+  .tag { font: 700 10.5px var(--mono); border-radius: 5px; padding: 1px 6px; margin-left: 6px; border: 1px solid; vertical-align: 1px; }
+  .tag.gw { color: #9fd8ff; border-color: #2c5878; } .tag.pin { color: var(--accent); border-color: #1f6b5c; }
+  .warn { color: #ffb3bb; font-size: 12.5px; display: block; margin-top: 3px; }
+  .ok { color: var(--muted); font-size: 12.5px; }
+
+  /* rules */
+  .rules { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 12px; align-items: center; font-size: 13px; }
+  .rules .name { font-family: var(--mono); color: #9fd8ff; white-space: nowrap; }
+  .rules .track { height: 10px; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
+  .rules .track i { display: block; height: 100%; background: #6f86ad; border-radius: 0 4px 4px 0; transition: width .4s; }
+  .rules .n { font-family: var(--mono); text-align: right; min-width: 2ch; }
+
+  footer { color: var(--faint); font-size: 12px; margin-top: 18px; text-align: center; }
+
+  @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(3, 1fr); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><b>arp-ids</b><span id="version"></span></div>
+    <div class="meta">
+      <span>Source <strong id="source">–</strong></span>
+      <span>Gateway <strong id="gateway">–</strong></span>
+      <span>Clock <strong id="clock">–</strong></span>
+    </div>
+    <div class="conn" id="conn" role="status"><span class="dot"></span><span id="conn-text">connecting…</span></div>
+  </header>
+
+  <section class="status" id="status" aria-live="polite">
+    <div class="icon" id="status-icon" aria-hidden="true">…</div>
+    <div>
+      <h1 id="status-title">Connecting to arp-ids…</h1>
+      <p id="status-text"></p>
+      <div class="progress" id="progress" hidden><i id="progress-bar"></i></div>
+    </div>
+    <div class="side" id="status-side"></div>
+  </section>
+
+  <section class="kpis" aria-label="Counters">
+    <div class="kpi"><div class="label">ARP packets</div><div class="value" id="k-arp">0</div><div class="sub" id="k-arp-sub">0 requests · 0 replies</div></div>
+    <div class="kpi"><div class="label">Alerts shown</div><div class="value" id="k-alerts">0</div><div class="sub" id="k-alerts-sub">0 repeats suppressed</div></div>
+    <div class="kpi" id="t-CRITICAL" style="color:var(--crit)"><div class="label"><i class="sw" style="background:var(--crit)"></i>Critical</div><div class="value" id="k-CRITICAL" style="color:var(--text)">0</div><div class="sub">gateway taken over</div></div>
+    <div class="kpi" id="t-HIGH" style="color:var(--high)"><div class="label"><i class="sw" style="background:var(--high)"></i>High</div><div class="value" id="k-HIGH" style="color:var(--text)">0</div><div class="sub">MAC change, flood, many IPs</div></div>
+    <div class="kpi" id="t-MEDIUM" style="color:var(--med)"><div class="label"><i class="sw" style="background:var(--med)"></i>Medium</div><div class="value" id="k-MEDIUM" style="color:var(--text)">0</div><div class="sub">unsolicited / mismatched</div></div>
+    <div class="kpi"><div class="label"><i class="sw" style="background:var(--low)"></i>Low · Info</div><div class="value" id="k-LOWINFO">0</div><div class="sub">new hosts, announcements</div></div>
+  </section>
+
+  <div class="grid">
+    <div class="col">
+      <section class="panel">
+        <h2>ARP activity, last 2 minutes</h2>
+        <p class="hint">Packets per second. A coloured bar means an alert was raised in that second (colour = highest severity).</p>
+        <svg id="timeline" role="img" aria-label="ARP packets per second"></svg>
+        <div class="keys" aria-hidden="true">
+          <span><i class="sw" style="background:#3a4a66"></i>no alert</span>
+          <span><i class="sw" style="background:var(--crit)"></i>critical</span>
+          <span><i class="sw" style="background:var(--high)"></i>high</span>
+          <span><i class="sw" style="background:var(--med)"></i>medium</span>
+          <span><i class="sw" style="background:var(--low)"></i>low / info</span>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="head">
+          <div><h2>Live alerts</h2><p class="hint">Newest first. The same alert repeats at most once per cooldown period.</p></div>
+          <div class="chips" role="group" aria-label="Filter alerts">
+            <button class="chip" data-min="0" aria-pressed="true">All</button>
+            <button class="chip" data-min="3" aria-pressed="false">Medium+</button>
+            <button class="chip" data-min="4" aria-pressed="false">High+</button>
+          </div>
+        </div>
+        <ul id="feed" aria-live="polite"></ul>
+      </section>
+    </div>
+    <div class="col">
+      <section class="panel">
+        <h2>ARP table</h2>
+        <p class="hint">Which MAC address each IP currently points to. Red rows show signs of spoofing.</p>
+        <table aria-label="ARP table">
+          <thead><tr><th>IP address</th><th>MAC address</th><th>Last seen</th></tr></thead>
+          <tbody id="table"></tbody>
+        </table>
+      </section>
+      <section class="panel">
+        <h2>Alerts by rule</h2>
+        <p class="hint">How often each detection rule has fired.</p>
+        <div class="rules" id="rules"></div>
+      </section>
+    </div>
+  </div>
+  <footer>arp-ids is passive: it only listens and never sends or blocks packets. This page is read-only.</footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const RANK = { "": 0, INFO: 1, LOW: 2, MEDIUM: 3, HIGH: 4, CRITICAL: 5 };
+const RULE_NAMES = {
+  "R1-IP-MAC-CHANGE": "IP changed MAC", "R2-MAC-MANY-IPS": "MAC claims many IPs",
+  "R3-UNSOLICITED-REPLY": "Unsolicited reply", "R4-REPLY-RATE": "Reply flood",
+  "R5-PINNED-GATEWAY": "Pinned gateway", "R6-ETH-ARP-MISMATCH": "Eth/ARP mismatch",
+  "NEW-HOST": "New host", "GRATUITOUS-ARP": "Gratuitous ARP",
+};
+let minRank = 0, lastTopId = 0, snap = null, failures = 0;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function clock(t) {
+  const d = new Date(t * 1000);
+  return d.toLocaleTimeString([], { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0");
+}
+function ago(sec) {
+  if (sec < 1) return "just now";
+  if (sec < 60) return Math.floor(sec) + " s ago";
+  if (sec < 3600) return Math.floor(sec / 60) + " min ago";
+  return Math.floor(sec / 3600) + " h ago";
+}
+
+function renderHeader(s) {
+  $("version").textContent = "v" + s.info.version;
+  const src = s.info.source.replace(/^pcap file .*\//, "pcap file ");
+  $("source").textContent = src;
+  $("source").title = s.info.source;
+  let gw = s.info.gateway_ip || "not set";
+  if (s.info.gateway_mac) gw += " → " + s.info.gateway_mac + " (pinned)";
+  $("gateway").textContent = gw;
+  $("clock").textContent = s.now ? clock(s.now) : "–";
+}
+
+function renderStatus(s) {
+  const box = $("status"), window_ = Math.max(30, s.info.cooldown_seconds + 5);
+  const serious = s.alerts.find((a) => RANK[a.severity] >= 4 && s.now - a.time <= window_);
+  const learning = s.learning_ends_at !== null && s.now < s.learning_ends_at;
+  const done = s.finished ? " · replay finished" : "";
+  $("progress").hidden = true;
+  box.className = "status";
+  if (serious) {
+    box.classList.add("attack");
+    $("status-icon").textContent = "!";
+    $("status-title").textContent = "ARP spoofing detected";
+    $("status-text").textContent = "[" + serious.severity + "] " + serious.rule + ": " + serious.message;
+    $("status-side").replaceChildren(el("strong", "", ago(s.now - serious.time)), el("span", "", "last serious alert" + done));
+  } else if (learning || s.learning_ends_at === null) {
+    const total = s.info.learning_seconds || 1;
+    const left = s.learning_ends_at === null ? total : Math.max(0, s.learning_ends_at - s.now);
+    $("status-icon").textContent = "…";
+    $("status-title").textContent = "Learning the network";
+    $("status-text").textContent = "Recording the normal IP → MAC addresses. MAC changes are not reported yet.";
+    $("progress").hidden = false;
+    $("progress-bar").style.width = (100 * (1 - left / total)).toFixed(1) + "%";
+    $("status-side").replaceChildren(el("strong", "", Math.ceil(left) + " s"), el("span", "", "left" + done));
+  } else {
+    box.classList.add("clear");
+    $("status-icon").textContent = "✓";
+    $("status-title").textContent = "Monitoring · all clear";
+    $("status-text").textContent = "No HIGH or CRITICAL alert in the last " + Math.round(window_) + " seconds.";
+    $("status-side").replaceChildren(el("strong", "", String(s.arp_packets)), el("span", "", "ARP packets checked" + done));
+  }
+}
+
+function renderKpis(s) {
+  $("k-arp").textContent = s.arp_packets;
+  $("k-arp-sub").textContent = s.requests + " requests · " + s.replies + " replies";
+  $("k-alerts").textContent = s.alerts_total;
+  $("k-alerts-sub").textContent = s.suppressed + " repeats suppressed";
+  const by = Object.fromEntries(s.by_severity.map((c) => [c.name, c.count]));
+  for (const k of ["CRITICAL", "HIGH", "MEDIUM"]) {
+    $("k-" + k).textContent = by[k] || 0;
+    $("t-" + k).classList.toggle("hot", (by[k] || 0) > 0);
+  }
+  $("k-LOWINFO").textContent = (by.LOW || 0) + (by.INFO || 0);
+}
+
+function renderFeed(s) {
+  const feed = $("feed");
+  const rows = s.alerts.filter((a) => RANK[a.severity] >= minRank);
+  const fresh = new Set(s.alerts.filter((a) => a.id > lastTopId).map((a) => a.id));
+  if (s.alerts.length) lastTopId = Math.max(lastTopId, s.alerts[0].id);
+  if (!rows.length) {
+    feed.replaceChildren(el("li", "empty", s.alerts.length ? "No alerts at this level." : "No alerts yet. Normal traffic stays quiet."));
+    return;
+  }
+  feed.replaceChildren(...rows.map((a) => {
+    const li = el("li", fresh.has(a.id) ? "new" : "");
+    li.append(el("span", "sev " + a.severity, a.severity));
+    const l1 = el("div", "line1");
+    l1.append(el("span", "rule", a.rule), el("span", "when", clock(a.time)));
+    li.append(l1, el("div", "msg", a.message));
+    return li;
+  }));
+}
+
+function renderTable(s) {
+  const window_ = Math.max(30, s.info.cooldown_seconds + 5);
+  const macCount = {};
+  for (const r of s.table) macCount[r.mac] = (macCount[r.mac] || 0) + 1;
+  const changed = new Set();
+  for (const a of s.alerts) {
+    if ((a.rule === "R1-IP-MAC-CHANGE" || a.rule === "R5-PINNED-GATEWAY") && s.now - a.time <= window_) {
+      const m = a.message.match(/(\d+\.\d+\.\d+\.\d+)/);
+      if (m) changed.add(m[1]);
+    }
+  }
+  const body = $("table");
+  if (!s.table.length) {
+    const tr = el("tr"); const td = el("td", "empty", "Nothing learned yet."); td.colSpan = 3; tr.append(td);
+    body.replaceChildren(tr); return;
+  }
+  body.replaceChildren(...s.table.map((r) => {
+    const shared = macCount[r.mac] > 1, moved = changed.has(r.ip);
+    const tr = el("tr", shared || moved ? "bad" : "");
+    const ip = el("td", "mono", r.ip);
+    if (r.gateway) ip.append(el("span", "tag gw", "GATEWAY"));
+    if (r.pinned) ip.append(el("span", "tag pin", "PINNED"));
+    const mac = el("td", "mono", r.mac);
+    if (moved) mac.append(el("span", "warn", "⚠ MAC changed recently"));
+    if (shared) mac.append(el("span", "warn", "⚠ same MAC as " + (macCount[r.mac] - 1) + " other IP" + (macCount[r.mac] > 2 ? "s" : "")));
+    const seen = r.last_seen > 0 ? ago(s.now - r.last_seen) : "configured";
+    tr.append(ip, mac, el("td", "ok", seen));
+    return tr;
+  }));
+}
+
+function renderRules(s) {
+  const box = $("rules");
+  if (!s.by_rule.length) { box.replaceChildren(el("span", "ok", "No rule has fired yet.")); return; }
+  const max = Math.max(...s.by_rule.map((r) => r.count));
+  const items = [...s.by_rule].sort((a, b) => b.count - a.count);
+  box.replaceChildren(...items.flatMap((r) => {
+    const label = RULE_NAMES[r.name] || r.name;
+    const name = el("span", "name", /^R\d-/.test(r.name) ? r.name.slice(0, 2) + " " + label : label);
+    name.title = r.name;
+    const track = el("div", "track"); const bar = el("i"); bar.style.width = (100 * r.count / max) + "%"; track.append(bar);
+    return [name, track, el("span", "n", String(r.count))];
+  }));
+}
+
+function renderTimeline(s) {
+  const svg = $("timeline");
+  const W = svg.clientWidth || 800, H = 150, padL = 34, padB = 20, padT = 8;
+  const span = 120, end = Math.floor(s.now || 0), start = end - span + 1;
+  const byT = new Map(s.timeline.map((b) => [b.t, b]));
+  const max = Math.max(4, ...s.timeline.map((b) => b.arp));
+  const nice = max <= 4 ? 4 : max <= 10 ? 10 : Math.ceil(max / 10) * 10;
+  const plotW = W - padL - 4, plotH = H - padB - padT, bw = plotW / span;
+  const ns = "http://www.w3.org/2000/svg", mk = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  const kids = [];
+  for (const v of [0, nice / 2, nice]) {
+    const y = padT + plotH - (v / nice) * plotH;
+    kids.push(mk("line", { class: "grid-l", x1: padL, x2: W - 4, y1: y, y2: y }));
+    const t = mk("text", { x: padL - 6, y: y + 4, "text-anchor": "end" }); t.textContent = v; kids.push(t);
+  }
+  for (const [label, sec] of [["−2 min", start], ["−1 min", start + 60], ["now", end]]) {
+    const x = padL + (sec - start) * bw + bw / 2;
+    const t = mk("text", { x, y: H - 4, "text-anchor": sec === end ? "end" : sec === start ? "start" : "middle" }); t.textContent = label; kids.push(t);
+  }
+  for (let i = 0; i < span; i++) {
+    const sec = start + i, b = byT.get(sec), n = b ? b.arp : 0;
+    const x = padL + i * bw;
+    if (n > 0) {
+      const h = Math.max(2, (n / nice) * plotH);
+      kids.push(mk("rect", { class: "bar " + (b.worst || ""), x: x + 0.5, y: padT + plotH - h, width: Math.max(1, bw - 1.5), height: h, rx: 1.5 }));
+    }
+    const hit = mk("rect", { class: "hit", x, y: padT, width: bw, height: plotH, "data-t": sec });
+    kids.push(hit);
+  }
+  svg.replaceChildren(...kids);
+  svg.setAttribute("aria-label", "ARP packets per second over the last two minutes; peak " + Math.max(0, ...s.timeline.map((b) => b.arp)) + " per second");
+}
+
+// tooltip for the timeline
+$("timeline").addEventListener("mousemove", (ev) => {
+  const t = ev.target.getAttribute && ev.target.getAttribute("data-t");
+  const tip = $("tip");
+  if (!t || !snap) { tip.style.display = "none"; return; }
+  const b = snap.timeline.find((x) => x.t === Number(t));
+  tip.textContent = clock(Number(t)).slice(0, 8) + "  ·  " + (b ? b.arp : 0) + " ARP" + (b && b.alerts ? "  ·  " + b.alerts + " alert" + (b.alerts > 1 ? "s" : "") + " (" + b.worst + ")" : "");
+  tip.style.display = "block";
+  tip.style.left = Math.min(ev.clientX + 14, window.innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = (ev.clientY - 38) + "px";
+});
+$("timeline").addEventListener("mouseleave", () => { $("tip").style.display = "none"; });
+
+document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => {
+  document.querySelectorAll(".chip").forEach((x) => x.setAttribute("aria-pressed", String(x === c)));
+  minRank = Number(c.dataset.min);
+  if (snap) renderFeed(snap);
+}));
+
+function render(s) {
+  renderHeader(s); renderStatus(s); renderKpis(s); renderFeed(s); renderTable(s); renderRules(s); renderTimeline(s);
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    snap = await r.json();
+    failures = 0;
+    $("conn").classList.remove("down");
+    $("conn-text").textContent = "live";
+    render(snap);
+  } catch (e) {
+    failures++;
+    if (failures >= 2) {
+      $("conn").classList.add("down");
+      $("conn-text").textContent = "disconnected (arp-ids stopped?)";
+    }
+  } finally {
+    setTimeout(poll, 1000);
+  }
+}
+window.addEventListener("resize", () => snap && renderTimeline(snap));
+poll();
+</script>
+</body>
+</html>

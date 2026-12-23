@@ -224,6 +224,12 @@ impl Engine {
         &self.config
     }
 
+    /// When the learning phase ends (seconds since the epoch), or `None`
+    /// before the clock has started.
+    pub fn learning_ends_at(&self) -> Option<f64> {
+        self.start_time.map(|s| s + self.config.learning_seconds)
+    }
+
     /// Feed one ARP packet into the engine. `now` is the packet's timestamp
     /// in seconds since the Unix epoch. Returns the alerts it caused.
     pub fn process(&mut self, event: &ArpEvent, now: f64) -> Vec<Alert> {

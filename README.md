@@ -98,6 +98,40 @@ Example output:
 | `--cooldown-seconds <SECS>` | alert de-duplication time (0 = show everything) |
 | `--log-file <FILE>` / `--no-log` | where to append alerts / no log file |
 | `--no-color` | plain output (colour is also off automatically when output is piped) |
+| `--web <ADDR>` | serve the web dashboard, e.g. `--web 8080` (= `127.0.0.1:8080`) |
+| `--replay-speed <X>` | with `--pcap`: replay at X times the original timing (default: as fast as possible) |
+
+### Web dashboard
+
+![arp-ids web dashboard during a replayed ARP-spoofing attack](docs/dashboard.png)
+
+Add `--web 8080` and open <http://127.0.0.1:8080/> in a browser. The page
+updates every second and shows:
+
+- a status banner: *learning the network* (with a countdown), *all clear*, or
+  *ARP spoofing detected* with the latest serious alert
+- counters per severity, ARP packets seen and repeats suppressed
+- the live alert feed (filter: all / medium+ / high+)
+- the ARP table; rows turn red when an IP's MAC changed recently or one MAC
+  is claimed by several IPs
+- ARP packets per second over the last two minutes, coloured where alerts fired
+- how often each rule has fired
+
+```sh
+# live, with the dashboard
+sudo ./target/release/arp-ids -i eth0 --gateway-ip 192.168.56.1 --web 8080
+
+# no network needed: replay the recorded attack in real time (x4 faster)
+./target/release/arp-ids --pcap tests/data/attack.pcap --gateway-ip 192.168.56.1 \
+     --replay-speed 4 --web 8080
+```
+
+The terminal output and log file work exactly as before. After a pcap replay
+the dashboard stays up until Ctrl-C. The dashboard is **read-only and has no
+login**, so it listens on localhost by default; binding it to another address
+(e.g. `--web 0.0.0.0:8080`) prints a warning, and should only be done on a
+trusted lab network. It uses only the Rust standard library (plus `serde_json`)
+and loads nothing from the Internet, so it also works offline.
 
 ## Configuration reference
 
@@ -153,6 +187,8 @@ src/config.rs   TOML config + defaults + validation
 src/output.rs   terminal/log output and the summary
 src/pcap.rs     minimal classic-pcap reader (offline mode)
 src/capture.rs  live capture with pnet (AF_PACKET)
+src/web.rs      optional web dashboard: shared state, JSON API, tiny HTTP server
+src/dashboard.html  the dashboard page (embedded into the binary)
 src/main.rs     command line, wiring, Ctrl-C handling
 ```
 
