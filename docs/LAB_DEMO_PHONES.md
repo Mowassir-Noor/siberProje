@@ -170,6 +170,31 @@ binding before the attack, so pin the MAC to be safe.
 Evidence for the report: screenshots of the victim's ARP table before/during, the
 detector terminal, `demo-phones.log`, and the Ctrl-C summary.
 
+### No alerts? Try this, in order
+
+The detector runs on the same laptop as the attack, so it should see the forged
+frames even on Wi-Fi. If nothing fires, work down this list:
+
+1. **Is the attack actually reaching the victim?** On the victim, check its ARP
+   table (`ip neigh`, or a network app). If 192.168.43.1 still shows Phone 1's
+   real MAC, the forged replies are not getting through — almost always **client
+   isolation** on the hotspot. A plain phone hotspot usually has it off; a travel
+   router often has it on. Use the phone's own hotspot, or turn isolation off in
+   the router. Nothing the detector can do about this; the attack itself is blocked.
+2. **Right interface?** `arp-ids` must be on the Wi-Fi interface, not a leftover
+   `eth0`. Confirm with `ip link`, and that the banner at start-up says
+   `live capture on wlan0` (or your real name, e.g. `wlp2s0`).
+3. **Running as root?** Capturing needs `sudo` or the `CAP_NET_RAW` capability, or
+   the detector sees no packets at all.
+4. **Still in the learning phase?** For the first `--learning-seconds` (30 here),
+   R1 is muted. R5 (pinned gateway) still fires during learning, so pin the MAC —
+   this is also the fix for "it learned the attacker as the gateway."
+5. **IP forwarding on?** Without `sudo sysctl -w net.ipv4.ip_forward=1` the victim
+   loses its connection, which can make the attack obvious but short-lived. Turn it
+   on so the man-in-the-middle is stable while you show the alerts.
+6. **MAC drifting?** If a device rotates its MAC mid-demo, the addresses you pinned
+   go stale. Turn off per-network MAC randomization on the gateway phone (section 3).
+
 ## 7. Wi-Fi is not the same as the wired VM lab
 
 Two differences are worth a sentence in the report, and one of them belongs on the
